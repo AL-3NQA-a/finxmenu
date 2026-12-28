@@ -1,6 +1,6 @@
 #import "GameBridge.h"
 #import "FinxOffsets.h"
-#import <mach/mach.h>
+#import "MemoryReading.h"
 #import <objc/runtime.h>
 #import <objc/message.h>
 
@@ -15,19 +15,6 @@ static BOOL FinxIsAuthVerifiedRuntime(void) {
     return ((BOOL (*)(id, SEL))objc_msgSend)(auth, sel);
 }
 
-static BOOL FinxReadBytesSafe(uintptr_t address, void *buffer, size_t size) {
-    if (address == 0 || buffer == NULL || size == 0) return NO;
-    if (address > UINTPTR_MAX - size) return NO;
-
-    vm_size_t outSize = 0;
-    kern_return_t kr = vm_read_overwrite(mach_task_self(),
-                                         (vm_address_t)address,
-                                         (vm_size_t)size,
-                                         (vm_address_t)buffer,
-                                         &outSize);
-    return (kr == KERN_SUCCESS && outSize == size);
-}
-
 void FinxBridgeSetBase(uintptr_t base) {
     g_ModuleBase = base;
 }
@@ -37,32 +24,24 @@ uintptr_t FinxBridgeGetBase(void) {
 }
 
 bool FinxReadBool(uintptr_t address, bool *outValue) {
-    if (!outValue) return false;
-    uint8_t raw = 0;
-    if (!FinxReadBytesSafe(address, &raw, sizeof(raw))) return false;
-    *outValue = (raw != 0);
-    return true;
+    return FinxMemReadBool(address, outValue);
 }
 
 bool FinxReadFloat(uintptr_t address, float *outValue) {
-    if (!outValue) return false;
-    float raw = 0.0f;
-    if (!FinxReadBytesSafe(address, &raw, sizeof(raw))) return false;
-    *outValue = raw;
-    return true;
+    return FinxMemReadFloat(address, outValue);
 }
 
 BOOL FinxBridgeReadBoolAtOffset(uintptr_t instance, uint32_t offset, BOOL fallback) {
     if (instance == 0) return fallback;
     bool val = false;
-    if (!FinxReadBool(instance + (uintptr_t)offset, &val)) return fallback;
+    if (!FinxMemReadBool(instance + (uintptr_t)offset, &val)) return fallback;
     return val ? YES : NO;
 }
 
 float FinxBridgeReadFloatAtOffset(uintptr_t instance, uint32_t offset, float fallback) {
     if (instance == 0) return fallback;
     float val = 0.0f;
-    if (!FinxReadFloat(instance + (uintptr_t)offset, &val)) return fallback;
+    if (!FinxMemReadFloat(instance + (uintptr_t)offset, &val)) return fallback;
     return val;
 }
 
