@@ -1,0 +1,73 @@
+name: FinxMenu Build
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Theos
+        run: |
+          brew update
+          brew install theos
+          echo "THEOS=$(brew --prefix theos)" >> $GITHUB_ENV
+
+      - name: Set up Theos environment
+        run: |
+          export THEOS=$(brew --prefix theos)
+          export THEOS_DEVICE_IP=localhost
+          export THEOS_DEVICE_PORT=2222
+          export THEOS_MAKE_PATH=$(brew --prefix theos)/share/theos
+
+      - name: Build Theos tweak
+        run: |
+          export THEOS=$(brew --prefix theos)
+          export THEOS_DEVICE_IP=localhost
+          export THEOS_DEVICE_PORT=2222
+          export THEOS_MAKE_PATH=$(brew --prefix theos)/share/theos
+
+          cd FinxMenu
+          make package
+
+          # Verify .dylib was built
+          if [ -f "./FinxMenu.dylib" ]; then
+            echo "✓ .dylib built successfully"
+          else
+            echo "✗ .dylib not found"
+            exit 1
+          fi
+
+      - name: Build .deb package (optional)
+        if: always()
+        run: |
+          export THEOS=$(brew --prefix theos)
+          export THEOS_DEVICE_IP=localhost
+          export THEOS_DEVICE_PORT=2222
+
+          if [ -f "./FinxMenu.dylib" ]; then
+            # Create .deb using nic.pl or dpkg
+            cd ./FinxMenu
+            ./nic.pl -n "FinxMenu" -p "com.finx.menu" -t "tweak" -i "./FinxMenu.dylib" -d "/var/lib/dpkg/info" -s "Finx Menu" -v "1.0" -u "Finx"
+            if [ -f "./FinxMenu.deb" ]; then
+              echo "✓ .deb package built successfully"
+            else
+              echo "⚠ .deb package not created (optional step)"
+            fi
+          fi
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: FinxMenu-build-${{ github.sha }}
+          path: |
+            FinxMenu.dylib
+            FinxMenu.deb
+          retention-days: 30
