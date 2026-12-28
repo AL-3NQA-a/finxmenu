@@ -1,0 +1,9 @@
+Package: com.finx.menu
+Name: FinxMenu
+Version: 4.7.0
+Architecture: iphoneos-arm64
+Description: FinxMenu iOS tweak with GameBridge memory helpers
+Maintainer: FINX TEAM
+Author: FINX TEAM
+Section: Tweaks
+Depends: mobilesubstrate
