@@ -1,40 +1,5 @@
-name: FinxMenu Build
-
-on:
-  push:
-    branches: [ main, master ]
-  pull_request:
-    branches: [ main, master ]
-
-jobs:
-  build:
-    runs-on: macos-latest
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
-
-      - name: Install Theos and dependencies
-        run: |
-          brew install ldid dpkg gnu-tar
-          git clone --recursive https://github.com/theos/theos.git "$RUNNER_TEMP/theos"
-          echo "THEOS=$RUNNER_TEMP/theos" >> "$GITHUB_ENV"
-
-      - name: Prepare iOS SDK
-        env:
-          SDK_URL: ${{ secrets.IOS_SDK_URL }}
-        run: |
-          mkdir -p "$THEOS/sdks"
-          if [ -n "$SDK_URL" ]; then
-            curl -L "$SDK_URL" -o "$RUNNER_TEMP/sdk.tar.xz"
-            tar -xf "$RUNNER_TEMP/sdk.tar.xz" -C "$THEOS/sdks"
-          fi
-          ls -la "$THEOS/sdks"
-
-      - name: Build Theos tweak
-        working-directory: FinxMenu
+- name: Build Theos tweak
+        working-directory: .
         run: |
           make clean || true
           make package FINALPACKAGE=1
@@ -42,13 +7,6 @@ jobs:
       - name: Collect build artifacts
         run: |
           mkdir -p artifacts
-          find FinxMenu -name "FinxMenu.dylib" -exec cp {} artifacts/ \;
-          find FinxMenu/packages -name "*.deb" -exec cp {} artifacts/ \; 2>/dev/null || true
+          find . -name "FinxMenu.dylib" -exec cp {} artifacts/ \;
+          find packages -name "*.deb" -exec cp {} artifacts/ \; 2>/dev/null || true
           ls -la artifacts
-
-      - name: Upload artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: FinxMenu-build-${{ github.sha }}
-          path: artifacts/*
-          retention-days: 30
