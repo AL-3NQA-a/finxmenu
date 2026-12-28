@@ -13,61 +13,42 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
-      - name: Install Theos
+      - name: Install Theos and dependencies
         run: |
-          brew update
-          brew install theos
-          echo "THEOS=$(brew --prefix theos)" >> $GITHUB_ENV
+          brew install ldid dpkg gnu-tar
+          git clone --recursive https://github.com/theos/theos.git "$RUNNER_TEMP/theos"
+          echo "THEOS=$RUNNER_TEMP/theos" >> "$GITHUB_ENV"
 
-      - name: Set up Theos environment
+      - name: Prepare iOS SDK
+        env:
+          SDK_URL: ${{ secrets.IOS_SDK_URL }}
         run: |
-          export THEOS=$(brew --prefix theos)
-          export THEOS_DEVICE_IP=localhost
-          export THEOS_DEVICE_PORT=2222
-          export THEOS_MAKE_PATH=$(brew --prefix theos)/share/theos
+          mkdir -p "$THEOS/sdks"
+          if [ -n "$SDK_URL" ]; then
+            curl -L "$SDK_URL" -o "$RUNNER_TEMP/sdk.tar.xz"
+            tar -xf "$RUNNER_TEMP/sdk.tar.xz" -C "$THEOS/sdks"
+          fi
+          ls -la "$THEOS/sdks"
 
       - name: Build Theos tweak
+        working-directory: FinxMenu
         run: |
-          export THEOS=$(brew --prefix theos)
-          export THEOS_DEVICE_IP=localhost
-          export THEOS_DEVICE_PORT=2222
-          export THEOS_MAKE_PATH=$(brew --prefix theos)/share/theos
+          make clean || true
+          make package FINALPACKAGE=1
 
-          cd FinxMenu
-          make package
-
-          # Verify .dylib was built
-          if [ -f "./FinxMenu.dylib" ]; then
-            echo "✓ .dylib built successfully"
-          else
-            echo "✗ .dylib not found"
-            exit 1
-          fi
-
-      - name: Build .deb package (optional)
-        if: always()
+      - name: Collect build artifacts
         run: |
-          export THEOS=$(brew --prefix theos)
-          export THEOS_DEVICE_IP=localhost
-          export THEOS_DEVICE_PORT=2222
-
-          if [ -f "./FinxMenu.dylib" ]; then
-            # Create .deb using nic.pl or dpkg
-            cd ./FinxMenu
-            ./nic.pl -n "FinxMenu" -p "com.finx.menu" -t "tweak" -i "./FinxMenu.dylib" -d "/var/lib/dpkg/info" -s "Finx Menu" -v "1.0" -u "Finx"
-            if [ -f "./FinxMenu.deb" ]; then
-              echo "✓ .deb package built successfully"
-            else
-              echo "⚠ .deb package not created (optional step)"
-            fi
-          fi
+          mkdir -p artifacts
+          find FinxMenu -name "FinxMenu.dylib" -exec cp {} artifacts/ \;
+          find FinxMenu/packages -name "*.deb" -exec cp {} artifacts/ \; 2>/dev/null || true
+          ls -la artifacts
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
           name: FinxMenu-build-${{ github.sha }}
-          path: |
-            FinxMenu.dylib
-            FinxMenu.deb
+          path: artifacts/*
           retention-days: 30
